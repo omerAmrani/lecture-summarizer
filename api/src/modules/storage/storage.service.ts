@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   createClass, getClasses, getClass, getClassForUser, updateClassMeta, deleteClass,
-  createLecture, getLectures, getLecture, updateLectureMeta,
+  createLecture, getLectures, getLecture, updateLectureMeta, deleteLecture,
   lectureDirPath,
   saveSummaryVersion, getSummaryVersions, getSummaryContent,
   getCurrentSummaryContent, deleteSummaryVersion,
@@ -25,6 +25,7 @@ export class StorageService {
   readonly getLectures = getLectures;
   readonly getLecture = getLecture;
   readonly updateLectureMeta = updateLectureMeta;
+  readonly deleteLecture = deleteLecture;
   readonly lectureDirPath = lectureDirPath;
   readonly saveSummaryVersion = saveSummaryVersion;
   readonly getSummaryVersions = getSummaryVersions;

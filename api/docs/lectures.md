@@ -14,10 +14,11 @@ Lecture lifecycle management: CRUD, status machine, transcription and summarizat
 - `POST /api/classes/:classId/lectures` — create lecture (`name`, `url` required; `lectureDate` optional). Always starts at `pending`.
 - `PATCH /api/classes/:classId/lectures/:lectureId` — update `name` / `lectureDate`
 - `GET /api/classes/:classId/lectures/:lectureId/status` — full lecture record
+- `DELETE /api/classes/:classId/lectures/:lectureId` — delete a lecture: its summaries + DB row (one transaction), then its folder (`transcript.txt`, `audio.mp3`, summaries, `meta.json`). 409 while the lecture is `transcribing`/`summarizing` or has an active job — abort first.
 
 While a transcription is running, both `GET .../lectures` and `GET .../status` add `progress: { message, pct? }`, the latest `progress` SSE event. It's kept in memory on the active job only, never written to the DB or `meta.json`, and disappears when the job ends or the server restarts. Polling clients (another tab, or the same tab after a refresh) use it to show the % without attaching to the SSE stream.
 
-Lectures cannot be deleted individually — all lectures synced/detected for a class remain visible; only deleting the parent class removes them (see `docs/classes.md`).
+A deleted lecture is not remembered: if it's still on OPAL, the next detect/sync re-adds it as a fresh `pending` lecture. That's the intended way to start a lecture over from scratch.
 
 **Status machine:**
 `pending` → `transcribing` → `transcribed` → `summarizing` → `summarized`

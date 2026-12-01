@@ -157,4 +157,25 @@ test.describe('Lecture detail page', () => {
     await expect(btn).toHaveText(/שלח שוב/);
     expect(body).toEqual({ summaryId: '1' });
   });
+
+  test('delete lecture: confirms, sends DELETE, returns to the class page', async ({ page }) => {
+    let method: string | null = null;
+    await page.route(`**/api/classes/${CLASS_ID}/lectures/${LECTURE_ID}`, (route) => {
+      method = route.request().method();
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto(`/classes/${CLASS_ID}/lectures/${LECTURE_ID}`);
+    page.once('dialog', (d) => d.accept());
+    await page.getByTestId('delete-lecture').click();
+    await expect(page).toHaveURL(new RegExp(`/classes/${CLASS_ID}$`));
+    expect(method).toBe('DELETE');
+  });
+
+  test('delete lecture is disabled while the lecture is transcribing', async ({ page }) => {
+    await page.route(STATUS_URL, (route) =>
+      route.fulfill({ json: { id: LECTURE_ID, name: 'E2E Test Lecture', status: 'transcribing' } }),
+    );
+    await page.goto(`/classes/${CLASS_ID}/lectures/${LECTURE_ID}`);
+    await expect(page.getByTestId('delete-lecture')).toBeDisabled();
+  });
 });

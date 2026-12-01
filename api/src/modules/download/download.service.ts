@@ -10,6 +10,11 @@ import { OpalCredentials } from '../../credentials';
 const CONCURRENCY = parseInt(WHISPER_CONCURRENCY, 10);
 const CHUNK_SECS = 600;
 const TIMESTAMP_INTERVAL_SECS = 120;
+// The OPAL video CDN (Akamai) answers 403 to ffmpeg's default "Lavf/…" User-Agent,
+// so ffmpeg identifies as a browser loaded from OPAL.
+const STREAM_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36';
+const STREAM_REFERER = 'https://opal.openu.ac.il/';
+const STDERR_TAIL_LINES = 5;
 
 @Injectable()
 export class DownloadService {
@@ -134,6 +139,13 @@ export class DownloadService {
     return path.join(this.jobDir(jobId), `chunk_${String(i).padStart(3, '0')}.wav`);
   }
 
+  // Last ffmpeg "Error …" line, with URLs stripped (they carry a signed CDN token).
+  private ffmpegErrorDetail(stderrTail: string[]): string {
+    const line = [...stderrTail].reverse().find(l => /error/i.test(l)) ?? stderrTail.at(-1);
+    if (!line) return '';
+    return `: ${line.replace(/https?:\/\/\S+/g, '<url>').trim()}`;
+  }
+
   private secsToHMS(s: number): string {
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
@@ -242,6 +254,7 @@ export class DownloadService {
 
     const args = ['-y'];
     if (maxDurationSecs) args.push('-t', String(maxDurationSecs));
+    args.push('-user_agent', STREAM_USER_AGENT, '-referer', STREAM_REFERER);
     args.push('-i', videoUrl);
 
     if (saveMp3Path) {
@@ -276,8 +289,10 @@ export class DownloadService {
       proc.kill('SIGKILL');
     }, STALL_TIMEOUT_MS);
 
+    let stderrTail: string[] = [];
     proc.stderr.on('data', (chunk: Buffer) => {
       const text = chunk.toString();
+      stderrTail = [...stderrTail, ...text.split(/[\r\n]+/).filter(l => l.trim())].slice(-STDERR_TAIL_LINES);
       const durMatch = text.match(/Duration:\s*(\d+):(\d+):(\d+)/);
       if (durMatch && !totalSecs)
         totalSecs = +durMatch[1] * 3600 + +durMatch[2] * 60 + +durMatch[3];
@@ -321,7 +336,7 @@ export class DownloadService {
           clearTimeout(stallTimer);
           process.stdout.write('\n');
           if (code === 0 || stalledByWatchdog || abortedBySignal) resolve();
-          else reject(new Error(`ffmpeg exited with code ${code}`));
+          else reject(new Error(`ffmpeg exited with code ${code}${this.ffmpegErrorDetail(stderrTail)}`));
         });
         proc.on('error', (err: Error) => { clearTimeout(stallTimer); reject(err); });
       });
