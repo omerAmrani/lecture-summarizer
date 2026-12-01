@@ -88,6 +88,19 @@ export class LecturesController {
     res.json(this.storage.updateLectureMeta(classId, lectureId, updates));
   }
 
+  @Delete(':classId/lectures/:lectureId')
+  deleteLecture(@CurrentUser() userId: string, @Param('classId') classId: string, @Param('lectureId') lectureId: string, @Res() res: Response) {
+    if (!this.requireOwnedClass(classId, userId, res)) return;
+    const lecture = this.requireLecture(classId, lectureId, res);
+    if (!lecture) return;
+    // Status covers pipeline-run jobs too; activeJobs covers the window before status flips.
+    const busy = this.lecturesService.activeJobs.has(`${classId}/${lectureId}`)
+      || lecture.status === 'transcribing' || lecture.status === 'summarizing';
+    if (busy) return res.status(409).json({ error: 'Lecture is being processed — abort it first' });
+    this.storage.deleteLecture(classId, lectureId);
+    res.json({ ok: true });
+  }
+
   // ── Status ───────────────────────────────────────────────────────────────────
 
   @Get(':classId/lectures/:lectureId/status')

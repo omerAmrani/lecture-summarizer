@@ -415,6 +415,23 @@ export default function LecturePage() {
     }
   };
 
+  // API refuses (409) while a job runs, so the button is disabled then too.
+  const lectureBusy = jobActive || lecture?.status === 'transcribing' || lecture?.status === 'summarizing';
+
+  const deleteLecture = async () => {
+    const ok = await deleteResource(
+      `/api/classes/${classId}/lectures/${lectureId}`,
+      'למחוק את ההרצאה, התמלול וכל הסיכומים שלה? בבדיקת הרצאות חדשות היא תתווסף מחדש.',
+    );
+    if (ok === null) return;
+    if (!ok) {
+      showToast('שגיאה במחיקה', true);
+      return;
+    }
+    showToast('ההרצאה נמחקה');
+    router.push(`/classes/${classId}`);
+  };
+
   if (notFound) {
     return (
       <div className="page fade-in">
@@ -620,6 +637,16 @@ export default function LecturePage() {
                   ⏹ עצור
                 </Button>
               )}
+              <Button
+                block
+                variant="danger-ghost"
+                onClick={deleteLecture}
+                disabled={!lecture || lectureBusy}
+                title={lectureBusy ? 'לא ניתן למחוק בזמן עיבוד — עצור קודם' : undefined}
+                data-testid="delete-lecture"
+              >
+                🗑 מחק הרצאה
+              </Button>
             </div>
           </div>
         </aside>

@@ -28,6 +28,7 @@
   - If the text differs from the active prompt, the next "🔄 סכם מחדש" sends it as a One-off `prompt` for that run only; otherwise the request is unchanged
   - "שמור כברירת מחדל" saves the text as the Custom prompt (`PUT /api/settings/summarize-prompt`), the same as saving in Settings
 - "📚 שלח למערכת הלימוד" / "📚 שלח שוב למערכת הלימוד" (only when there's a summary) calls `POST .../study` with the version on screen (`summaryId`); under the button it shows "נשלח: X פסקאות, Y הערות, Z הצעות", or `lastStudyError` after a failed send. The label flips once `studySentAt` is set. Helpers in `lib/study.ts`. See `api/docs/study.md`.
+- "🗑 מחק הרצאה" (last in the actions card) confirms, calls `DELETE /api/classes/:classId/lectures/:lectureId` (row, transcript, audio, all summaries), then returns to the class page. Disabled while the lecture is transcribing/summarizing or a job runs here, because the API answers 409 then. A deleted lecture still on OPAL is re-added as `pending` by the next "check for new lectures", which is how to start a lecture over from scratch.
 - Buttons are disabled with a hint tooltip when the API's `.env` lacks the keys they need (`lib/configStatus.ts`): re-transcribe needs OPAL + Groq; summarize needs Gemini, Claude or OpenAI, plus OPAL + Groq when the lecture has no transcript yet (it transcribes first)
 
 **Gotcha:** summary streaming uses a buffer ref (`streamBufferRef`) to accumulate tokens before rendering, avoiding excessive re-renders during fast token streams.

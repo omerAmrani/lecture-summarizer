@@ -18,6 +18,10 @@ Downloads a lecture video from OPAL and transcribes it to text using Whisper.
 
 **Gotcha:** transcript path must exist and be non-empty before summarization is allowed.
 
+**Gotcha — CDN User-Agent:** the HLS stream is served by an Akamai CDN (`*.bynetcdn.com`) that answers **403** to ffmpeg's default `Lavf/…` User-Agent (since ~late Nov 2026). ffmpeg is spawned with a browser `-user_agent` and `-referer https://opal.openu.ac.il/`. Cookies are not needed: the signed `hdnts` token in the URL is enough.
+
+**ffmpeg errors:** a non-zero exit's message includes ffmpeg's last error line, with URLs replaced by `<url>`, e.g. `ffmpeg exited with code 8: Error opening input: Server returned 403 Forbidden (access denied)`. Exit code 8 is ffmpeg's code for any HTTP 4xx/5xx from the stream server.
+
 ## Web
 
 - Class detail page — "סכם" button runs transcribe + summarize in sequence via SSE

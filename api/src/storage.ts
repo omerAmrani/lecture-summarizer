@@ -182,6 +182,18 @@ export function updateLectureMeta(classId: string, lectureId: string, updates: R
   return updated;
 }
 
+// DB first (atomic), then the filesystem mirror — same order as deleteClass.
+export function deleteLecture(classId: string, lectureId: string): boolean {
+  if (!getLecture(classId, lectureId)) return false;
+  db.transaction(() => {
+    db.prepare('DELETE FROM summaries WHERE lectureId = ?').run(lectureId);
+    db.prepare('DELETE FROM lectures WHERE id = ? AND classId = ?').run(lectureId, classId);
+  })();
+  const dir = lectureDirPath(classId, lectureId);
+  if (existsSync(dir)) rmSync(dir, { recursive: true });
+  return true;
+}
+
 export function lectureDirPath(classId: string, lectureId: string): string {
   return path.join(CLASSES_DIR, classId, 'lectures', lectureId);
 }

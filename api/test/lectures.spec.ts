@@ -192,6 +192,56 @@ describe('LecturesController', () => {
     });
   });
 
+  describe('DELETE /api/classes/:classId/lectures/:lectureId', () => {
+    const createLecture = async () =>
+      (await post(`/api/classes/${classId}/lectures`).send({ name: 'To delete', url: 'https://example.com' })).body.id;
+
+    it('deletes the DB row, its summaries and the lecture folder', async () => {
+      const id = await createLecture();
+      storage.saveSummaryVersion(classId, id, 'summary', 'gemini', undefined, 'P');
+      const dir = storage.lectureDirPath(classId, id);
+      expect(existsSync(dir)).toBe(true);
+
+      const res = await del(`/api/classes/${classId}/lectures/${id}`);
+      expect(res.status).toBe(200);
+      expect(storage.getLecture(classId, id)).toBeFalsy();
+      expect(existsSync(dir)).toBe(false);
+      expect((await get(`/api/classes/${classId}/lectures`)).body).toHaveLength(0);
+    });
+
+    it('returns 404 for unknown lecture', async () => {
+      const res = await del(`/api/classes/${classId}/lectures/nope`);
+      expect(res.status).toBe(404);
+    });
+
+    it('returns 404 when another user owns the class', async () => {
+      const id = await createLecture();
+      const res = await del(`/api/classes/${classId}/lectures/${id}`, USER_B);
+      expect(res.status).toBe(404);
+      expect(storage.getLecture(classId, id)).toBeTruthy();
+    });
+
+    it.each(['transcribing', 'summarizing'])('returns 409 while status is %s', async (status) => {
+      const id = await createLecture();
+      storage.updateLectureMeta(classId, id, { status });
+      const res = await del(`/api/classes/${classId}/lectures/${id}`);
+      expect(res.status).toBe(409);
+      expect(storage.getLecture(classId, id)).toBeTruthy();
+    });
+
+    it('returns 409 while a job is active for the lecture', async () => {
+      const id = await createLecture();
+      const key = `${classId}/${id}`;
+      (controller as any).lecturesService.activeJobs.set(key, { controllers: new Map() });
+      try {
+        const res = await del(`/api/classes/${classId}/lectures/${id}`);
+        expect(res.status).toBe(409);
+      } finally {
+        (controller as any).lecturesService.activeJobs.delete(key);
+      }
+    });
+  });
+
   // ── Status transitions ─────────────────────────────────────────────────────
 
   describe('GET /api/classes/:classId/lectures/:lectureId/status', () => {
